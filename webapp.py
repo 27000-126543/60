@@ -1,5 +1,6 @@
 import os
 import sys
+import base64
 from datetime import datetime, date
 from functools import wraps
 
@@ -68,7 +69,9 @@ def inject_globals():
     return {
         'current_user': user,
         'current_year': date.today().year,
-        'now': datetime.now()
+        'now': datetime.now(),
+        'os': os,
+        'base64': base64
     }
 
 
@@ -206,21 +209,34 @@ def assets():
         db.close()
 
 
-@app.route('/assets/export')
+@app.route('/assets/export', methods=['GET', 'POST'])
 def assets_export():
+    if request.method == 'POST':
+        data = request.form
+    else:
+        data = request.args
+
     params = {
-        'asset_code': request.args.get('asset_code', '').strip() or None,
-        'asset_name': request.args.get('asset_name', '').strip() or None,
-        'category_code': request.args.get('category_code', '').strip() or None,
-        'status': request.args.get('status', '').strip() or None,
-        'location_name': request.args.get('location_name', '').strip() or None,
+        'asset_code': (data.get('asset_code') or '').strip() or None,
+        'asset_name': (data.get('asset_name') or '').strip() or None,
+        'category_code': (data.get('category_code') or '').strip() or None,
+        'status': (data.get('status') or '').strip() or None,
+        'location_name': (data.get('location_name') or '').strip() or None,
+        'department_name': (data.get('department_name') or '').strip() or None,
+        'user_name': (data.get('user_name') or '').strip() or None,
     }
-    purchase_start = request.args.get('purchase_start', '').strip()
-    purchase_end = request.args.get('purchase_end', '').strip()
+    purchase_start = (data.get('purchase_start') or '').strip()
+    purchase_end = (data.get('purchase_end') or '').strip()
     if purchase_start:
-        params['purchase_start_date'] = datetime.strptime(purchase_start, '%Y-%m-%d').date()
+        try:
+            params['purchase_start_date'] = datetime.strptime(purchase_start, '%Y-%m-%d').date()
+        except:
+            pass
     if purchase_end:
-        params['purchase_end_date'] = datetime.strptime(purchase_end, '%Y-%m-%d').date()
+        try:
+            params['purchase_end_date'] = datetime.strptime(purchase_end, '%Y-%m-%d').date()
+        except:
+            pass
 
     export_path = AssetQueryService.batch_export_assets(**params)
     if export_path and os.path.exists(export_path):
@@ -430,10 +446,11 @@ def api_category_chart():
                 Asset.category_id == cat.id,
                 Asset.status != 'scrapped'
             ).all()
+            cat_assets = [a for a in cat_assets if a is not None]
             if len(cat_assets) > 0:
                 labels.append(cat.category_name)
                 in_use = sum(1 for a in cat_assets if a.status == 'in_use')
-                idle = sum(1 for a in cat_assets if a.is_idle or a.status == 'idle')
+                idle = sum(1 for a in cat_assets if (a.is_idle or a.status == 'idle'))
                 stock = len(cat_assets) - in_use - idle
                 data_inuse.append(in_use)
                 data_idle.append(max(0, idle))
@@ -446,6 +463,54 @@ def api_category_chart():
                 {'label': '在库', 'data': data_stock, 'backgroundColor': 'rgba(108,117,125,0.7)'},
                 {'label': '闲置', 'data': data_idle, 'backgroundColor': 'rgba(255,193,7,0.7)'},
             ]
+        })
+    finally:
+        db.close()
+
+
+@app.route('/api/dashboard/category_utilization_pie')
+def api_category_utilization_pie():
+    db = next(get_db_session())
+    try:
+        labels = []
+        data = []
+        colors = [
+            'rgba(13,110,253,0.8)',
+            'rgba(25,135,84,0.8)',
+            'rgba(255,193,7,0.8)',
+            'rgba(220,53,69,0.8)',
+            'rgba(111,66,193,0.8)',
+            'rgba(13,202,240,0.8)',
+            'rgba(253,126,20,0.8)',
+            'rgba(102,16,242,0.8)',
+            'rgba(32,201,151,0.8)',
+            'rgba(214,51,132,0.8)',
+            'rgba(248,249,250,0.8)',
+            'rgba(108,117,125,0.8)',
+        ]
+
+        categories = db.query(AssetCategory).order_by(AssetCategory.category_name).all()
+        for cat in categories:
+            cat_assets = db.query(Asset).filter(
+                Asset.category_id == cat.id,
+                Asset.status != 'scrapped'
+            ).all()
+            cat_assets = [a for a in cat_assets if a is not None]
+            total = len(cat_assets)
+            if total > 0:
+                in_use = sum(1 for a in cat_assets if a.status == 'in_use')
+                utilization = round(in_use / total * 100, 1)
+                labels.append(f"{cat.category_name} ({utilization}%)")
+                data.append(in_use)
+
+        return jsonify({
+            'labels': labels,
+            'datasets': [{
+                'data': data,
+                'backgroundColor': colors[:len(data)],
+                'borderColor': '#fff',
+                'borderWidth': 2
+            }]
         })
     finally:
         db.close()
