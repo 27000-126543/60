@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}报废审批 - 固定资产管理系统{% endblock %}
+{% block page_title %}<i class="bi bi-trash me-2 text-primary"></i>报废审批{% endblock %}
+
+{% block content %}
+<div class="alert alert-info mb-4" role="alert">
+    <i class="bi bi-info-circle me-2"></i>
+    <strong>三级审批流程：</strong>
+    资产管理员审批 → 部门负责人审批 → 财务审批。请按您的角色处理对应阶段的申请。
+</div>
+
+<div class="card table-card mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <a href="{{ url_for('scraps', stage='my') }}"
+                   class="btn {% if stage == 'my' %}btn-warning{% else %}btn-outline-warning{% endif %} w-100 position-relative">
+                    <i class="bi bi-person-check me-1"></i>我的待办
+                    {% if my_count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ my_count }}
+                    </span>
+                    {% endif %}
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('scraps', stage='admin') }}"
+                   class="btn {% if stage == 'admin' %}btn-primary{% else %}btn-outline-primary{% endif %} w-100">
+                    <i class="bi bi-person-badge me-1"></i>管理员待审
+                    <span class="badge bg-white text-primary ms-1">{{ counts.pending_admin }}</span>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('scraps', stage='dept') }}"
+                   class="btn {% if stage == 'dept' %}btn-info{% else %}btn-outline-info{% endif %} w-100">
+                    <i class="bi bi-people me-1"></i>部门待审
+                    <span class="badge bg-white text-info ms-1">{{ counts.pending_dept }}</span>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('scraps', stage='finance') }}"
+                   class="btn {% if stage == 'finance' %}btn-success{% else %}btn-outline-success{% endif %} w-100">
+                    <i class="bi bi-cash-coin me-1"></i>财务待审
+                    <span class="badge bg-white text-success ms-1">{{ counts.pending_finance }}</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center border-bottom">
+        <h6 class="mb-0">
+            {% if stage == 'my' %}我的待办事项
+            {% elif stage == 'admin' %}资产管理员待审批（第一级）
+            {% elif stage == 'dept' %}部门负责人待审批（第二级）
+            {% elif stage == 'finance' %}财务待审批（第三级）
+            {% endif %}
+        </h6>
+        <span class="text-muted small">共 {{ display_list|length }} 条记录</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover data-table mb-0">
+            <thead>
+                <tr>
+                    <th>报废单号</th>
+                    <th>资产编号</th>
+                    <th>资产名称</th>
+                    <th>申请人</th>
+                    <th>报废原因</th>
+                    <th>资产净值</th>
+                    <th>申请时间</th>
+                    <th>当前阶段</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in display_list %}
+                {% set asset = app._asset %}
+                {% set applicant = app._applicant %}
+                <tr>
+                    <td><code>{{ app.scrap_no }}</code></td>
+                    <td><code>{{ asset.asset_code if asset else '-' }}</code></td>
+                    <td>{{ asset.asset_name if asset else '-' }}</td>
+                    <td>{{ applicant.emp_name if applicant else '-' }}</td>
+                    <td class="small text-muted" style="max-width:250px;">{{ app.reason or '-' }}</td>
+                    <td class="text-danger fw-bold">¥{{ app.net_value|fmt_amount }}</td>
+                    <td>{{ app.created_at|fmt_datetime }}</td>
+                    <td>
+                        {% if app.status == 'pending_admin' %}
+                        <span class="badge bg-primary">资产管理员审批</span>
+                        {% elif app.status == 'pending_dept' %}
+                        <span class="badge bg-info">部门负责人审批</span>
+                        {% elif app.status == 'pending_finance' %}
+                        <span class="badge bg-success">财务审批</span>
+                        {% elif app.status == 'approved' %}
+                        <span class="badge bg-secondary">已通过</span>
+                        {% elif app.status == 'rejected' %}
+                        <span class="badge bg-danger">已拒绝</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if app.status == 'pending_admin' and can_approve_admin %}
+                        <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="admin" data-action="approve">
+                            <i class="bi bi-check-lg"></i> 通过
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="admin" data-action="reject">
+                            <i class="bi bi-x-lg"></i> 拒绝
+                        </button>
+                        {% elif app.status == 'pending_dept' and can_approve_dept %}
+                        <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="dept" data-action="approve">
+                            <i class="bi bi-check-lg"></i> 通过
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="dept" data-action="reject">
+                            <i class="bi bi-x-lg"></i> 拒绝
+                        </button>
+                        {% elif app.status == 'pending_finance' and can_approve_finance %}
+                        <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="finance" data-action="approve">
+                            <i class="bi bi-check-lg"></i> 通过
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#approveModal"
+                                data-id="{{ app.id }}" data-stage="finance" data-action="reject">
+                            <i class="bi bi-x-lg"></i> 拒绝
+                        </button>
+                        {% else %}
+                        <span class="text-muted small">
+                            {% if app.status == 'pending_admin' and not can_approve_admin %}需资产管理员
+                            {% elif app.status == 'pending_dept' and not can_approve_dept %}需部门负责人
+                            {% elif app.status == 'pending_finance' and not can_approve_finance %}需财务
+                            {% else %}-
+                            {% endif %}
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not display_list %}
+                <tr><td colspan="9" class="text-center text-muted py-5">
+                    <i class="bi bi-inbox me-2"></i>暂无待审批记录
+                </td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="approveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" id="approveForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="approveModalTitle">报废审批</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="stage" id="approveStage">
+                    <input type="hidden" name="action" id="approveAction">
+                    <div class="alert alert-warning" id="approveAlert"></div>
+                    <div class="mb-3">
+                        <label class="form-label">审批意见</label>
+                        <textarea name="comment" class="form-control" rows="3" placeholder="请输入审批意见（可选）"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn" id="approveSubmitBtn">确认</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const approveModal = document.getElementById('approveModal');
+const stageText = {'admin': '资产管理员', 'dept': '部门负责人', 'finance': '财务'};
+approveModal.addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const id = button.getAttribute('data-id');
+    const stage = button.getAttribute('data-stage');
+    const action = button.getAttribute('data-action');
+    const form = document.getElementById('approveForm');
+    const title = document.getElementById('approveModalTitle');
+    const alertEl = document.getElementById('approveAlert');
+    const submitBtn = document.getElementById('approveSubmitBtn');
+    document.getElementById('approveStage').value = stage;
+    document.getElementById('approveAction').value = action;
+    form.action = `/scraps/${id}/approve`;
+    if (action === 'approve') {
+        title.textContent = `通过报废申请（${stageText[stage]}审批）`;
+        alertEl.className = 'alert alert-success';
+        alertEl.innerHTML = `<i class="bi bi-check-circle me-1"></i>确认通过该报废申请？此操作将提交到${stage === 'finance' ? '最终通过并下架资产' : '下一审批阶段'}。`;
+        submitBtn.className = 'btn btn-success';
+        submitBtn.textContent = '确认通过';
+    } else {
+        title.textContent = `拒绝报废申请（${stageText[stage]}审批）`;
+        alertEl.className = 'alert alert-danger';
+        alertEl.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>确认拒绝该报废申请？请填写拒绝原因。';
+        submitBtn.className = 'btn btn-danger';
+        submitBtn.textContent = '确认拒绝';
+    }
+});
+</script>
+{% endblock %}

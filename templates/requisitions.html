@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}领用审批 - 固定资产管理系统{% endblock %}
+{% block page_title %}<i class="bi bi-journal-check me-2 text-primary"></i>领用审批{% endblock %}
+
+{% block content %}
+<div class="card table-card mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-2">
+                <a href="{{ url_for('requisitions', status='pending') }}" class="btn {% if status_filter == 'pending' %}btn-warning{% else %}btn-outline-warning{% endif %} w-100">
+                    待审批
+                    <span class="badge bg-danger ms-1">{{ counts.pending }}</span>
+                </a>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('requisitions', status='approved') }}" class="btn {% if status_filter == 'approved' %}btn-success{% else %}btn-outline-success{% endif %} w-100">
+                    已通过
+                    <span class="badge bg-white text-success ms-1">{{ counts.approved }}</span>
+                </a>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('requisitions', status='rejected') }}" class="btn {% if status_filter == 'rejected' %}btn-danger{% else %}btn-outline-danger{% endif %} w-100">
+                    已拒绝
+                    <span class="badge bg-white text-danger ms-1">{{ counts.rejected }}</span>
+                </a>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('requisitions', status='returned') }}" class="btn {% if status_filter == 'returned' %}btn-secondary{% else %}btn-outline-secondary{% endif %} w-100">
+                    已归还
+                    <span class="badge bg-white text-secondary ms-1">{{ counts.returned }}</span>
+                </a>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('requisitions', status='all') }}" class="btn {% if status_filter == 'all' %}btn-dark{% else %}btn-outline-dark{% endif %} w-100">
+                    全部
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0">
+            {% if status_filter == 'pending' %}待审批申请列表
+            {% elif status_filter == 'approved' %}已通过申请列表
+            {% elif status_filter == 'rejected' %}已拒绝申请列表
+            {% elif status_filter == 'returned' %}已归还申请列表
+            {% else %}全部申请列表
+            {% endif %}
+        </h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover data-table mb-0">
+            <thead>
+                <tr>
+                    <th>申请编号</th>
+                    <th>资产编号</th>
+                    <th>资产名称</th>
+                    <th>申请人</th>
+                    <th>申请用途</th>
+                    <th>预计归还</th>
+                    <th>申请时间</th>
+                    <th>审批人</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in requisitions %}
+                <tr>
+                    <td><code>{{ r.requisition_no }}</code></td>
+                    <td><code>{{ r._asset.asset_code if r._asset else '-' }}</code></td>
+                    <td>{{ r._asset.asset_name if r._asset else '-' }}</td>
+                    <td>{{ r._applicant.emp_name if r._applicant else '-' }}</td>
+                    <td class="small text-muted" style="max-width:200px;">{{ r.purpose or '-' }}</td>
+                    <td>{{ r.expected_return_date|fmt_date if r.expected_return_date else '-' }}</td>
+                    <td>{{ r.created_at|fmt_datetime }}</td>
+                    <td class="small">
+                        {% if r._reviewer %}
+                        {{ r._reviewer.emp_name }}
+                        <br><small class="text-muted">{{ r.review_date|fmt_datetime }}</small>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td>
+                        {% if r.status == 'pending' %}<span class="badge bg-warning">待审批</span>
+                        {% elif r.status == 'approved' %}<span class="badge bg-success">已通过</span>
+                        {% elif r.status == 'rejected' %}<span class="badge bg-danger">已拒绝</span>
+                        {% elif r.status == 'returned' %}<span class="badge bg-secondary">已归还</span>
+                        {% else %}<span class="badge bg-light text-dark">{{ r.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.status == 'pending' and can_approve %}
+                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal"
+                                data-bs-target="#reviewModal"
+                                data-id="{{ r.id }}" data-action="approve">
+                            <i class="bi bi-check-lg me-1"></i>通过
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal"
+                                data-bs-target="#reviewModal"
+                                data-id="{{ r.id }}" data-action="reject">
+                            <i class="bi bi-x-lg me-1"></i>拒绝
+                        </button>
+                        {% elif r.status in ['approved', 'rejected'] and r.review_comment %}
+                        <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="popover"
+                                data-bs-content="{{ r.review_comment }}" title="审批意见">
+                            <i class="bi bi-chat-left-text"></i>
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not requisitions %}
+                <tr><td colspan="10" class="text-center text-muted py-5"><i class="bi bi-inbox me-2"></i>暂无数据</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="reviewModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" id="reviewForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="reviewModalTitle">领用审批</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="action" id="reviewAction">
+                    <div class="mb-3">
+                        <label class="form-label">审批意见</label>
+                        <textarea name="comment" class="form-control" rows="3" placeholder="请输入审批意见（可选）"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn" id="reviewSubmitBtn">确认</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const reviewModal = document.getElementById('reviewModal');
+reviewModal.addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const id = button.getAttribute('data-id');
+    const action = button.getAttribute('data-action');
+    const title = document.getElementById('reviewModalTitle');
+    const form = document.getElementById('reviewForm');
+    const actionInput = document.getElementById('reviewAction');
+    const submitBtn = document.getElementById('reviewSubmitBtn');
+
+    actionInput.value = action;
+    if (action === 'approve') {
+        title.textContent = '通过领用申请';
+        submitBtn.className = 'btn btn-success';
+        submitBtn.textContent = '确认通过';
+    } else {
+        title.textContent = '拒绝领用申请';
+        submitBtn.className = 'btn btn-danger';
+        submitBtn.textContent = '确认拒绝';
+    }
+    form.action = `/requisitions/${id}/review`;
+});
+
+document.querySelectorAll('[data-bs-toggle="popover"]').forEach(el => {
+    new bootstrap.Popover(el, {placement: 'left'});
+});
+</script>
+{% endblock %}

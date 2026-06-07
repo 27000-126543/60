@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}资产查询 - 固定资产管理系统{% endblock %}
+{% block page_title %}<i class="bi bi-boxes me-2 text-primary"></i>资产查询{% endblock %}
+
+{% block content %}
+<div class="card filter-card">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label small">资产编号</label>
+                <input type="text" name="asset_code" class="form-control form-control-sm"
+                       value="{{ params.asset_code or '' }}" placeholder="如：IT-HW-PC-xxx">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">资产名称</label>
+                <input type="text" name="asset_name" class="form-control form-control-sm"
+                       value="{{ params.asset_name or '' }}" placeholder="模糊匹配">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">资产类别</label>
+                <select name="category_code" class="form-select form-select-sm">
+                    <option value="">全部类别</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.category_code }}" {% if params.category_code == cat.category_code %}selected{% endif %}>
+                        {{ cat.category_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">状态</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">全部状态</option>
+                    {% for key, (label, cls) in status_options.items() %}
+                    <option value="{{ key }}" {% if params.status == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">存放位置</label>
+                <input type="text" name="location_name" class="form-control form-control-sm"
+                       value="{{ params.location_name or '' }}" placeholder="位置名称">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">使用部门</label>
+                <input type="text" name="department_name" class="form-control form-control-sm"
+                       value="{{ params.department_name or '' }}" placeholder="部门名称">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">采购日期（起）</label>
+                <input type="date" name="purchase_start" class="form-control form-control-sm"
+                       value="{{ params.purchase_start or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">采购日期（止）</label>
+                <input type="date" name="purchase_end" class="form-control form-control-sm"
+                       value="{{ params.purchase_end or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">使用人</label>
+                <input type="text" name="user_name" class="form-control form-control-sm"
+                       value="{{ params.user_name or '' }}" placeholder="姓名">
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                    <i class="bi bi-search me-1"></i>查询
+                </button>
+                <a href="{{ url_for('assets') }}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+                </a>
+                <button type="submit" formaction="{{ url_for('assets_export') }}" class="btn btn-success btn-sm flex-grow-1">
+                    <i class="bi bi-file-earmark-excel me-1"></i>导出
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center border-bottom">
+        <span>
+            查询结果：共 <strong class="text-primary">{{ result.total if result.success else 0 }}</strong> 条，
+            第 <strong>{{ result.page if result.success else 1 }}</strong> / {{ result.total_pages if result.success else 1 }} 页
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover data-table mb-0">
+            <thead>
+                <tr>
+                    <th>资产编号</th>
+                    <th>资产名称</th>
+                    <th>类别</th>
+                    <th>规格/品牌</th>
+                    <th>采购价格</th>
+                    <th>净值</th>
+                    <th>使用部门</th>
+                    <th>存放位置</th>
+                    <th>使用人</th>
+                    <th>状态</th>
+                    <th>采购日期</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if result.success and result.assets %}
+                {% for asset in result.assets %}
+                <tr>
+                    <td><code>{{ asset.asset_code }}</code></td>
+                    <td>{{ asset.asset_name }}</td>
+                    <td class="text-muted small">{{ asset.category_name }}</td>
+                    <td class="small text-muted">
+                        {% if asset.brand %}{{ asset.brand }}{% endif %}
+                        {% if asset.model %} {{ asset.model }}{% endif %}
+                        {% if not asset.brand and not asset.model %}-{% endif %}
+                    </td>
+                    <td>¥{{ asset.purchase_price|fmt_amount }}</td>
+                    <td class="text-info">¥{{ asset.net_value|fmt_amount }}</td>
+                    <td class="small">{{ asset.department_name or '-' }}</td>
+                    <td class="small">{{ asset.location_name or '-' }}</td>
+                    <td class="small">{{ asset.user_name or '-' }}</td>
+                    <td>{{ asset.status|status_badge|safe }}</td>
+                    <td class="small">{{ asset.purchase_date }}</td>
+                    <td>
+                        <a href="{{ url_for('asset_detail', asset_id=asset.id) }}" class="btn btn-sm btn-outline-info">详情</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr><td colspan="12" class="text-center text-muted py-5"><i class="bi bi-inbox me-2"></i>暂无数据</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    {% if result.success and result.total_pages > 1 %}
+    <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center">
+        <div class="text-muted small">
+            每页显示
+            <select class="form-select form-select-sm d-inline-block" style="width:auto;" onchange="location=this.value">
+                {% for ps in [20, 50, 100] %}
+                {% set args = params.to_dict() if params.to_dict else {} %}
+                {% set _ = args.update({'page_size': ps, 'page': 1}) %}
+                <option value="{{ url_for('assets', **args) }}" {% if (result.page_size or 20) == ps %}selected{% endif %}>{{ ps }}</option>
+                {% endfor %}
+            </select>
+            条
+        </div>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% set qp = {} %}
+                {% for k, v in params.items() if v and k != 'page' %}
+                    {% set _ = qp.update({k: v}) %}
+                {% endfor %}
+                {% set cur_page = result.page or 1 %}
+                {% set total_p = result.total_pages or 1 %}
+                {% set prev_page = cur_page - 1 if cur_page > 1 else 1 %}
+                {% set next_page = cur_page + 1 if cur_page < total_p else total_p %}
+                <li class="page-item {% if cur_page == 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('assets', page=prev_page, **qp) }}">上一页</a>
+                </li>
+                {% for p in range(max(1, cur_page-2), min(total_p, cur_page+2) + 1) %}
+                <li class="page-item {% if p == cur_page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('assets', page=p, **qp) }}">{{ p }}</a>
+                </li>
+                {% endfor %}
+                <li class="page-item {% if cur_page == total_p %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('assets', page=next_page, **qp) }}">下一页</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

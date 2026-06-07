@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.asset_name }} - 资产详情{% endblock %}
+{% block page_title %}
+<i class="bi bi-box-seam me-2 text-primary"></i>资产详情
+<small class="text-muted ms-2 fs-6"><code>{{ asset.asset_code }}</code></small>
+<a href="{{ url_for('assets') }}" class="btn btn-outline-secondary btn-sm ms-3">
+    <i class="bi bi-arrow-left me-1"></i>返回列表
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card table-card mb-4">
+            <div class="card-body">
+                <div class="detail-section">
+                    <h5><i class="bi bi-info-circle me-2"></i>基本信息</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="detail-label">资产编号</div>
+                            <div class="detail-value"><code>{{ asset.asset_code }}</code></div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">资产名称</div>
+                            <div class="detail-value">{{ asset.asset_name }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">当前状态</div>
+                            <div>{{ asset.status|status_badge|safe }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">资产类别</div>
+                            <div class="detail-value">{{ asset.category.category_name if asset.category else '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">品牌</div>
+                            <div class="detail-value">{{ asset.brand or '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">型号</div>
+                            <div class="detail-value">{{ asset.model or '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">规格描述</div>
+                            <div class="detail-value">{{ asset.specification or '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">序列号</div>
+                            <div class="detail-value"><code>{{ asset.serial_number or '-' }}</code></div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">是否闲置</div>
+                            <div class="detail-value">
+                                {% if asset.is_idle %}
+                                <span class="badge bg-warning">是</span>
+                                {% if asset.idle_since %}（自 {{ asset.idle_since|fmt_date }}）{% endif %}
+                                {% else %}
+                                <span class="badge bg-success">否</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h5><i class="bi bi-cart-check me-2"></i>采购信息</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="detail-label">采购单号</div>
+                            <div class="detail-value">{{ asset.purchase_order_no or '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">采购日期</div>
+                            <div class="detail-value">{{ asset.purchase_date|fmt_date }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">供应商</div>
+                            <div class="detail-value">{{ asset.supplier or '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">采购价格</div>
+                            <div class="detail-value text-primary fw-bold">¥{{ asset.purchase_price|fmt_amount }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">使用年限</div>
+                            <div class="detail-value">{{ asset.useful_life_years }} 年</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">残值率</div>
+                            <div class="detail-value">{{ (asset.residual_value_rate * 100)|round(1) }}%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h5><i class="bi bi-geo-alt me-2"></i>使用与存放</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="detail-label">使用部门</div>
+                            <div class="detail-value">{{ asset.department.dept_name if asset.department else '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">使用人</div>
+                            <div class="detail-value">{{ asset.user.emp_name if asset.user else '-' }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-label">存放位置</div>
+                            <div class="detail-value">{{ asset.location.location_name if asset.location else '-' }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h5><i class="bi bi-calendar-x me-2"></i>报废信息</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="detail-label">报废日期</div>
+                            <div class="detail-value">{{ asset.scrap_date|fmt_date if asset.scrap_date else '-' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card table-card mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-graph-down-arrow me-2"></i>最近折旧记录</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table data-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>折旧日期</th>
+                            <th>期间</th>
+                            <th>当月折旧</th>
+                            <th>累计折旧</th>
+                            <th>资产净值</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in dep_history %}
+                        <tr>
+                            <td>{{ d.depreciation_date|fmt_date }}</td>
+                            <td>{{ d.period }}</td>
+                            <td>¥{{ d.monthly_depreciation|fmt_amount }}</td>
+                            <td>¥{{ d.accumulated_depreciation|fmt_amount }}</td>
+                            <td class="text-info">¥{{ d.net_value|fmt_amount }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% if not dep_history %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">暂无折旧记录</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card table-card">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-clock-history me-2"></i>操作日志</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table data-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>操作模块</th>
+                            <th>操作类型</th>
+                            <th>操作人</th>
+                            <th>详情</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr>
+                            <td class="small">{{ log.created_at|fmt_datetime }}</td>
+                            <td><span class="badge bg-light text-dark">{{ log.operation_module }}</span></td>
+                            <td>{{ log.operation_type }}</td>
+                            <td class="small">{{ log.operator_name or 'system' }}</td>
+                            <td class="small text-muted">{{ log.operation_detail or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% if not logs %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">暂无操作记录</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card table-card mb-4">
+            <div class="card-header bg-white border-bottom text-center">
+                <h6 class="mb-0"><i class="bi bi-qr-code me-2"></i>资产二维码</h6>
+            </div>
+            <div class="card-body text-center py-4">
+                {% if asset.qr_code_path and asset.qr_code_path is not none %}
+                <img src="data:image/png;base64,
+                    {% import base64 %}
+                    {% if os.path.exists(asset.qr_code_path) %}
+                    {{ base64.b64encode(open(asset.qr_code_path, 'rb').read()).decode() }}
+                    {% endif %}"
+                     class="img-fluid border rounded" style="max-width:200px;" alt="QR Code">
+                {% else %}
+                <div class="text-muted py-5">
+                    <i class="bi bi-qr-code-scan display-4"></i>
+                    <p class="mt-2 small">暂无二维码</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card table-card">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-lightning me-2"></i>快捷操作</h6>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="{{ url_for('requisitions') }}" class="list-group-item list-group-item-action">
+                    <i class="bi bi-journal-check me-2"></i>资产领用申请
+                </a>
+                <a href="{{ url_for('scraps') }}" class="list-group-item list-group-item-action">
+                    <i class="bi bi-trash me-2"></i>申请资产报废
+                </a>
+                <button onclick="window.print()" class="list-group-item list-group-item-action">
+                    <i class="bi bi-printer me-2"></i>打印资产卡片
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
