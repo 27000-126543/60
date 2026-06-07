@@ -1,0 +1,36 @@
+database:
+  url: "sqlite:///asset_management.db"
+
+scheduler:
+  timezone: "Asia/Shanghai"
+
+procurement:
+  api_url: "http://procurement-system.example.com/api/assets"
+  api_token: "your_api_token_here"
+  fetch_time: "02:00"
+
+depreciation:
+  calculate_time: "03:00"
+
+inventory:
+  generate_day: 1
+  generate_time: "01:00"
+
+report:
+  quarterly_generate_day: 1
+  quarterly_generate_month: [1, 4, 7, 10]
+  quarterly_generate_time: "06:00"
+
+alert:
+  idle_rate_threshold: 0.30
+  consecutive_months: 2
+
+printing:
+  qr_size: 300
+  label_template: "standard"
+
+storage:
+  qr_codes_dir: "./data/qr_codes"
+  reports_dir: "./data/reports"
+  exports_dir: "./data/exports"
+  logs_dir: "./data/logs"
